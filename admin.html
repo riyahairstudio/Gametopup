@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin | Game TopUp</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.wrap{max-width:900px;margin:0 auto;padding:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.top h1{font-size:19px}
+.atabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px}
+.stg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stat small{margin-bottom:4px}.stat b{font-size:24px}
+.stat.hot b{color:var(--accent2)}
+.filters{display:flex;gap:8px;margin-bottom:12px}
+.filters select{flex:0 0 46%}
+.oc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.oc.attn{border-color:var(--warn)}
+.oc h4{font-size:15px;letter-spacing:.5px;word-break:break-all}
+.oc .meta{font-size:12px;color:var(--muted);margin:2px 0 8px}
+.oc .ln{font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+.oc .ln b{color:var(--accent2)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts .mini{flex:1 1 auto;padding:9px 12px}
+.mini.good{background:rgba(53,208,127,.15);color:var(--ok);border-color:var(--ok)}
+.mini.bad{background:rgba(255,92,92,.12);color:var(--err);border-color:var(--err)}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.fg label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px}
+.chk input{width:20px;height:20px;flex:none}
+.cc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cat{margin-bottom:14px}
+.pr{display:flex;gap:8px;margin:8px 0}
+.pr .pn{flex:2}.pr .pp{flex:1}
+.hide{display:none!important}
+#loginBox{max-width:380px;margin:60px auto}
+</style>
+</head>
+<body>
+
+<div id="loginBox" class="wrap">
+  <div class="box">
+    <h3>Admin Login</h3>
+    <input id="lEmail" type="email" placeholder="Email" autocomplete="username">
+    <input id="lPass" class="mt" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="btn full" id="lBtn">Login</button>
+    <p class="note err" id="lErr"></p>
+  </div>
+</div>
+
+<div id="app" class="wrap hide">
+  <div class="top"><h1>Game TopUp Admin</h1><button class="mini" id="logout">Logout</button></div>
+  <div class="atabs">
+    <button class="tab on" data-tab="dash">Dashboard</button>
+    <button class="tab" data-tab="orders">Orders</button>
+    <button class="tab" data-tab="coupons">Coupons</button>
+    <button class="tab" data-tab="prices">Prices</button>
+  </div>
+
+  <section id="t-dash">
+    <div class="stg" id="stats"></div>
+  </section>
+
+  <section id="t-orders" class="hide">
+    <div class="filters">
+      <select id="fSt">
+        <option value="all">Sab Orders</option>
+        <option value="verify">Verification Pending</option>
+        <option value="new">New (Payment Pending)</option>
+        <option value="failed">Payment Failed</option>
+        <option value="paid">Paid</option>
+        <option value="processing">Processing</option>
+        <option value="delivered">Delivered</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+      <input id="fQ" placeholder="Order ID / UID / Phone / Txn ID">
+    </div>
+    <div id="ordList"></div>
+  </section>
+
+  <section id="t-coupons" class="hide">
+    <div class="box">
+      <h3>Coupon banao / badlo</h3>
+      <div class="fg">
+        <div><label>Code</label><input id="cCode" maxlength="20" placeholder="GAME10"></div>
+        <div><label>Discount %</label><input id="cPct" type="number" inputmode="numeric" placeholder="10"></div>
+        <div><label>Minimum amount (Rs)</label><input id="cMin" type="number" inputmode="numeric" placeholder="450"></div>
+        <div><label>Usage limit (0 = unlimited)</label><input id="cLim" type="number" inputmode="numeric" placeholder="0"></div>
+        <div><label>Expiry date (optional)</label><input id="cExp" type="date"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="cFirst" checked> Sirf pehle order par</label>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="cAct" checked> Active</label>
+      <button class="btn full" data-act="csave">Save Coupon</button>
+      <button class="btn full alt" data-act="cseed">Default coupons banao (GAME10, GAME20)</button>
+    </div>
+    <div class="box" id="cList"></div>
+  </section>
+
+  <section id="t-prices" class="hide">
+    <p class="note" style="margin:0 0 12px">Naam ya price badlo, phir neeche Save dabao. Website par turant naye prices dikhenge.</p>
+    <div id="priceBox"></div>
+    <button class="btn full" data-act="psave">Save Prices</button>
+    <button class="btn full alt" data-act="preset">Default Prices par wapas jao</button>
+  </section>
+</div>
+
+<div class="loader" id="loader"><div class="spin"></div></div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, orderBy, limit, onSnapshot, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyBRWWDnigpuge5kHRHhEVJeBcrX13U9ay0",
+  authDomain: "game-a174a.firebaseapp.com",
+  projectId: "game-a174a",
+  storageBucket: "game-a174a.firebasestorage.app",
+  messagingSenderId: "603628647690",
+  appId: "1:603628647690:web:0374abd53b72ddcec076f3"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const ADMIN_EMAIL = 'chaudharyanky51690@gmail.com';
+
+const DEFAULT_GAMES = [
+  { id:'bgmi', name:'BGMI', sub:'Battlegrounds Mobile India', icon:'bgmi', cats:[
+    { name:'UC', icon:'coin', packs:[{n:'60 UC',p:45},{n:'549 UC',p:199},{n:'1600 UC',p:649},{n:'2800 UC',p:999},{n:'3500 UC',p:1299},{n:'5000 UC',p:2299}]},
+    { name:'Royale Pass', icon:'crown', packs:[{n:'Elite Royale Pass',p:340},{n:'Elite Pass Plus',p:1100}]},
+    { name:'Prime', icon:'star', packs:[{n:'Prime (1 Month)',p:49},{n:'Prime Plus (1 Month)',p:399}]} ]},
+  { id:'ff', name:'FREE FIRE', sub:'Free Fire MAX', icon:'ff', cats:[
+    { name:'Diamonds', icon:'diamond', packs:[{n:'520 Diamonds',p:149},{n:'1060 Diamonds',p:299},{n:'2180 Diamonds',p:499},{n:'3510 Diamonds',p:649},{n:'5600 Diamonds',p:849},{n:'10,000 Diamonds',p:1199}]},
+    { name:'Membership', icon:'star', packs:[{n:'Weekly Membership',p:129},{n:'Monthly Membership',p:449}]},
+    { name:'Booyah Pass', icon:'crown', packs:[{n:'Booyah Pass',p:49},{n:'Booyah Pass Premium',p:249}]} ]}
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t,type){ const e=$('#toast'); e.textContent=t; e.className='toast on '+(type||''); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),2600); }
+function loading(on){ $('#loader').classList.toggle('on',!!on); }
+function beep(){ try{ const a=new (window.AudioContext||window.webkitAudioContext)(), o=a.createOscillator(); o.connect(a.destination); o.frequency.value=880; o.start(); setTimeout(()=>{o.stop();a.close()},250); }catch(e){} }
+
+/* ===== LOGIN ===== */
+$('#lBtn').onclick = async () => {
+  $('#lErr').textContent=''; loading(true);
+  try{ await signInWithEmailAndPassword(auth,$('#lEmail').value.trim(),$('#lPass').value); }
+  catch(e){ $('#lErr').textContent='Email ya password galat hai.'; }
+  finally{ loading(false); }
+};
+$('#logout').onclick = () => signOut(auth);
+let started=false, unsubOrders=null;
+onAuthStateChanged(auth, user => {
+  if(user && user.email===ADMIN_EMAIL){
+    $('#loginBox').classList.add('hide'); $('#app').classList.remove('hide');
+    if(!started){ started=true; startOrders(); loadCoupons(); loadPrices(); }
+  } else {
+    if(user) signOut(auth);
+    $('#app').classList.add('hide'); $('#loginBox').classList.remove('hide');
+    if(unsubOrders){ unsubOrders(); unsubOrders=null; } started=false;
+  }
+});
+
+/* ===== TABS ===== */
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
+  ['dash','orders','coupons','prices'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!==b.dataset.tab));
+});
+
+/* ===== ORDERS ===== */
+let ORDERS=[], firstSnap=true;
+function startOrders(){
+  firstSnap=true;
+  unsubOrders = onSnapshot(query(collection(db,'orders'),orderBy('createdAt','desc'),limit(300)), snap => {
+    ORDERS = snap.docs.map(d=>d.data());
+    if(!firstSnap && snap.docChanges().some(c=>c.type==='added'||(c.type==='modified'&&c.doc.data().status==='pending'))){ beep(); toast('Naya order / payment aaya hai','ok'); }
+    firstSnap=false; renderStats(); renderOrders();
+  }, () => toast('Orders load nahi ho paaye. Firestore Rules check karo.','err'));
+}
+function stInfo(o){
+  if(o.status==='cancelled') return ['Cancelled','err'];
+  if(o.payStatus==='failed') return ['Payment Failed','err'];
+  return ({new:['Payment Pending','warn'],pending:['Verify Karo','warn'],paid:['Paid','ok'],processing:['Processing','ok'],delivered:['Delivered','ok']})[o.status]||['?','warn'];
+}
+function renderStats(){
+  const ok=ORDERS.filter(o=>o.payStatus==='successful'&&o.status!=='cancelled');
+  const today=new Date().toDateString();
+  const tSales=ok.filter(o=>o.paidAt&&o.paidAt.toDate&&o.paidAt.toDate().toDateString()===today).reduce((a,o)=>a+o.total,0);
+  const c=f=>ORDERS.filter(f).length;
+  $('#stats').innerHTML=[
+    ['Total Orders',ORDERS.length,''],['Verify Pending',c(o=>o.status==='pending'),'hot'],
+    ['Paid / Processing',c(o=>o.status==='paid'||o.status==='processing'),''],['Delivered',c(o=>o.status==='delivered'),''],
+    ['Total Sales','Rs '+ok.reduce((a,o)=>a+o.total,0),'hot'],['Aaj ki Sales','Rs '+tSales,''],
+    ['Payment Pending',c(o=>o.status==='new'&&o.payStatus!=='failed'),''],['Cancelled',c(o=>o.status==='cancelled'),'']
+  ].map(x=>'<div class="stat '+x[2]+'"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join('');
+}
+function renderOrders(){
+  const f=$('#fSt').value, q=$('#fQ').value.trim().toLowerCase();
+  const list=ORDERS.filter(o=>{
+    if(f==='verify'&&o.status!=='pending') return false;
+    if(f==='new'&&!(o.status==='new'&&o.payStatus!=='failed')) return false;
+    if(f==='failed'&&o.payStatus!=='failed') return false;
+    if(['paid','processing','delivered','cancelled'].includes(f)&&o.status!==f) return false;
+    if(q){ const h=(o.orderId+' '+o.phone+' '+(o.txnId||'')+' '+o.items.map(i=>i.uid).join(' ')).toLowerCase(); if(!h.includes(q)) return false; }
+    return true;
+  });
+  $('#ordList').innerHTML = list.map(card).join('') || '<p class="note">Koi order nahi mila.</p>';
+}
+$('#fSt').onchange=renderOrders; $('#fQ').oninput=renderOrders;
+function card(o){
+  const s=stInfo(o), d=o.createdAt&&o.createdAt.toDate?o.createdAt.toDate().toLocaleString('en-IN'):'';
+  const id=o.orderId; let a='';
+  if(o.status==='pending') a+='<button class="mini good" data-act="approve" data-id="'+id+'">Approve Payment</button><button class="mini bad" data-act="reject" data-id="'+id+'">Reject Payment</button>';
+  if(o.status==='paid') a+='<button class="mini" data-act="processing" data-id="'+id+'">Mark Processing</button><button class="mini good" data-act="delivered" data-id="'+id+'">Mark Delivered</button>';
+  if(o.status==='processing') a+='<button class="mini good" data-act="delivered" data-id="'+id+'">Mark Delivered</button>';
+  if(o.status!=='delivered'&&o.status!=='cancelled') a+='<button class="mini bad" data-act="cancel" data-id="'+id+'">Cancel</button>';
+  a+='<button class="mini" data-act="wa" data-id="'+id+'">WhatsApp Customer</button>';
+  return '<div class="oc'+(o.status==='pending'?' attn':'')+'"><div class="top"><h4>'+esc(id)+'</h4><span class="chip '+s[1]+'">'+s[0]+'</span></div>'+
+    '<div class="meta">'+d+'</div>'+
+    o.items.map(i=>'<div class="ln">'+esc(i.game)+' | <b>'+esc(i.pack)+' x'+i.qty+'</b><br>UID: <b>'+esc(i.uid)+'</b> | Rs '+(i.price*i.qty)+'</div>').join('')+
+    '<div class="ln">Total: <b>Rs '+o.total+'</b>'+(o.coupon?' (coupon '+esc(o.coupon)+', -Rs '+o.discount+')':'')+'</div>'+
+    '<div class="ln">Phone: <b>'+esc(o.phone)+'</b>'+(o.name?' | '+esc(o.name):'')+'</div>'+
+    '<div class="ln">Txn ID: <b>'+esc(o.txnId||'-')+'</b></div>'+
+    '<div class="acts">'+a+'</div></div>';
+}
+async function setStatus(id,fields){
+  loading(true);
+  try{ await updateDoc(doc(db,'orders',id),Object.assign({updatedAt:serverTimestamp()},fields)); toast('Update ho gaya','ok'); }
+  catch(e){ toast('Update nahi hua','err'); }
+  finally{ loading(false); }
+}
+async function approve(o){
+  if(o.coupon){
+    const f=await getDoc(doc(db,'firstOrders',o.phone));
+    if(f.exists() && !confirm('Is number ka pehle order ho chuka hai aur isne coupon '+o.coupon+' use kiya hai. Phir bhi approve karna hai?')) return;
+  }
+  if(!confirm('Pakka check kiya? Rs '+o.total+' tumhare account me aa gaye hain aur Txn ID '+(o.txnId||'')+' match karta hai?')) return;
+  loading(true);
+  try{
+    const b=writeBatch(db);
+    b.update(doc(db,'orders',o.orderId),{payStatus:'successful',status:'paid',paidAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    if(o.coupon){
+      const cs=await getDoc(doc(db,'coupons',o.coupon));
+      if(cs.exists()) b.update(doc(db,'coupons',o.coupon),{used:increment(1)});
+    }
+    b.set(doc(db,'firstOrders',o.phone),{orderId:o.orderId,at:serverTimestamp()},{merge:true});
+    await b.commit(); toast('Payment approve ho gaya','ok');
+  }catch(e){ toast('Approve nahi hua','err'); }
+  finally{ loading(false); }
+}
+document.addEventListener('click', e => {
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  const act=b.dataset.act, o=ORDERS.find(x=>x.orderId===b.dataset.id);
+  if(act==='approve') approve(o);
+  else if(act==='reject'){ if(confirm('Payment reject karni hai? Customer ko Retry ka option dikhega.')) setStatus(o.orderId,{payStatus:'failed',status:'new'}); }
+  else if(act==='processing') setStatus(o.orderId,{status:'processing'});
+  else if(act==='delivered'){ if(confirm('Order deliver ho gaya?')) setStatus(o.orderId,{status:'delivered',deliveredAt:serverTimestamp()}); }
+  else if(act==='cancel'){ if(confirm('Order cancel karna hai?')) setStatus(o.orderId,{status:'cancelled'}); }
+  else if(act==='wa'){
+    const s=stInfo(o)[0];
+    const msg='Hello! Aapka order '+o.orderId+' ('+s+').\nAmount: Rs '+o.total+(o.status==='delivered'?'\nAapka order deliver ho gaya hai. Dhanyavaad!':o.payStatus==='failed'?'\nPayment verify nahi hui. Sahi Transaction ID ke saath dobara submit karo.':'');
+    window.open('https://wa.me/91'+o.phone+'?text='+encodeURIComponent(msg),'_blank');
+  }
+  else if(act==='csave') saveCoupon();
+  else if(act==='cseed') seedCoupons();
+  else if(act==='cedit') editCoupon(b.dataset.id);
+  else if(act==='cdel') delCoupon(b.dataset.id);
+  else if(act==='padd'){ b.insertAdjacentHTML('beforebegin',prow('',0)); }
+  else if(act==='pdel') b.closest('.pr').remove();
+  else if(act==='psave') savePrices();
+  else if(act==='preset') resetPrices();
+});
+
+/* ===== COUPONS ===== */
+let COUPONS=[];
+async function loadCoupons(){
+  try{
+    const s=await getDocs(collection(db,'coupons'));
+    COUPONS=s.docs.map(d=>Object.assign({code:d.id},d.data()));
+    $('#cList').innerHTML='<h3>Saved Coupons</h3>'+(COUPONS.map(c=>'<div class="cc"><div><b>'+esc(c.code)+'</b> - '+c.pct+'% off, min Rs '+c.min+'<br><small>Used: '+(c.used||0)+(c.limit>0?' / '+c.limit:' (unlimited)')+' | '+(c.firstOnly!==false?'First order only':'Sabke liye')+' | '+(c.active===false?'BAND':'Active')+(c.expiry?' | Expiry '+c.expiry:'')+'</small></div><div class="acts"><button class="mini" data-act="cedit" data-id="'+esc(c.code)+'">Edit</button><button class="mini bad" data-act="cdel" data-id="'+esc(c.code)+'">Delete</button></div></div>').join('')||'<p class="note">Abhi koi coupon save nahi hai. Neeche "Default coupons banao" dabao.</p>');
+  }catch(e){ toast('Coupons load nahi hue','err'); }
+}
+function editCoupon(code){
+  const c=COUPONS.find(x=>x.code===code); if(!c) return;
+  $('#cCode').value=c.code; $('#cPct').value=c.pct; $('#cMin').value=c.min; $('#cLim').value=c.limit||0;
+  $('#cExp').value=c.expiry||''; $('#cFirst').checked=c.firstOnly!==false; $('#cAct').checked=c.active!==false;
+  window.scrollTo(0,0);
+}
+async function saveCoupon(){
+  const code=$('#cCode').value.trim().toUpperCase(), pct=+$('#cPct').value, min=+$('#cMin').value, lim=+$('#cLim').value||0;
+  if(!/^[A-Z0-9]{3,20}$/.test(code)||!(pct>0&&pct<=90)||!(min>=0)){ toast('Code, Discount % (1-90) aur Minimum amount sahi daalo','err'); return; }
+  loading(true);
+  try{
+    const ref=doc(db,'coupons',code), ex=await getDoc(ref);
+    const data={pct:pct,min:min,limit:lim,expiry:$('#cExp').value,firstOnly:$('#cFirst').checked,active:$('#cAct').checked};
+    if(!ex.exists()) data.used=0;
+    await setDoc(ref,data,{merge:true}); toast('Coupon save ho gaya','ok'); loadCoupons();
+  }catch(e){ toast('Save nahi hua','err'); }
+  finally{ loading(false); }
+}
+async function seedCoupons(){
+  loading(true);
+  try{
+    await setDoc(doc(db,'coupons','GAME10'),{pct:10,min:450,limit:0,expiry:'',firstOnly:true,active:true,used:0},{merge:true});
+    await setDoc(doc(db,'coupons','GAME20'),{pct:20,min:1500,limit:0,expiry:'',firstOnly:true,active:true,used:0},{merge:true});
+    toast('GAME10 aur GAME20 ban gaye','ok'); loadCoupons();
+  }catch(e){ toast('Nahi bana','err'); }
+  finally{ loading(false); }
+}
+async function delCoupon(code){
+  if(!confirm(code+' delete karna hai?')) return;
+  try{ await deleteDoc(doc(db,'coupons',code)); toast('Delete ho gaya','ok'); loadCoupons(); }catch(e){ toast('Delete nahi hua','err'); }
+}
+
+/* ===== PRICES ===== */
+let GAMES=JSON.parse(JSON.stringify(DEFAULT_GAMES));
+const prow=(n,p)=>'<div class="pr"><input class="pn" value="'+esc(n)+'" placeholder="Pack ka naam"><input class="pp" type="number" inputmode="numeric" value="'+p+'" placeholder="Price"><button class="rm" data-act="pdel">X</button></div>';
+async function loadPrices(){
+  try{ const s=await getDoc(doc(db,'config','catalog')); if(s.exists()) GAMES=JSON.parse(s.data().json); }catch(e){}
+  renderPrices();
+}
+function renderPrices(){
+  $('#priceBox').innerHTML=GAMES.map((g,gi)=>'<div class="box"><h3>'+esc(g.name)+'</h3>'+g.cats.map((c,ci)=>'<div class="cat" data-g="'+gi+'" data-c="'+ci+'"><b>'+esc(c.name)+'</b>'+c.packs.map(p=>prow(p.n,p.p)).join('')+'<button class="mini" data-act="padd">+ Pack add karo</button></div>').join('')+'</div>').join('');
+}
+async function savePrices(){
+  document.querySelectorAll('.cat').forEach(el=>{
+    GAMES[+el.dataset.g].cats[+el.dataset.c].packs=[...el.querySelectorAll('.pr')].map(r=>({n:r.querySelector('.pn').value.trim(),p:Math.round(+r.querySelector('.pp').value)})).filter(x=>x.n&&x.p>0);
+  });
+  loading(true);
+  try{ await setDoc(doc(db,'config','catalog'),{json:JSON.stringify(GAMES),updatedAt:serverTimestamp()}); toast('Prices save ho gaye','ok'); }
+  catch(e){ toast('Save nahi hua','err'); }
+  finally{ loading(false); }
+}
+async function resetPrices(){
+  if(!confirm('Default prices par wapas jana hai?')) return;
+  try{ await deleteDoc(doc(db,'config','catalog')); GAMES=JSON.parse(JSON.stringify(DEFAULT_GAMES)); renderPrices(); toast('Default prices wapas aa gaye','ok'); }
+  catch(e){ toast('Nahi hua','err'); }
+}
+</script>
+</body>
+</html>
